@@ -1,0 +1,109 @@
+name: Build AMD64 Linux App
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - main
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    name: Build Linux AMD64
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+        with:
+          persist-credentials: true
+
+      - name: Install dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential binutils
+
+      - name: Generate source
+        run: |
+          cat > main.c <<'EOF'
+          #include <stdio.h>
+          #include <stdlib.h>
+          #include <sys/utsname.h>
+
+          int main(void)
+          {
+              struct utsname info;
+
+              printf("================================\n");
+              printf("       Rayan Linux App\n");
+              printf("================================\n");
+
+              printf("Application: RayanTest\n");
+              printf("Architecture: AMD64\n");
+              printf("Format: ELF64\n");
+
+              if (uname(&info) == 0) {
+                  printf("System: %s\n", info.sysname);
+                  printf("Kernel: %s\n", info.release);
+                  printf("Machine: %s\n", info.machine);
+              }
+
+              printf("================================\n");
+              printf("Application executed successfully!\n");
+
+              return EXIT_SUCCESS;
+          }
+          EOF
+
+      - name: Generate Makefile
+        run: |
+          cat > Makefile <<'EOF'
+          CC = gcc
+          CFLAGS = -O2 -Wall -Wextra -std=c11
+          TARGET = RayanTest
+          SOURCE = main.c
+
+          all: $(TARGET)
+
+          $(TARGET): $(SOURCE)
+          	$(CC) $(CFLAGS) -o $(TARGET) $(SOURCE)
+
+          clean:
+          	rm -f $(TARGET)
+
+          .PHONY: all clean
+          EOF
+
+      - name: Compile
+        run: make
+
+      - name: Verify executable
+        run: |
+          file RayanTest
+          readelf -h RayanTest
+
+      - name: Test
+        run: |
+          chmod +x RayanTest
+          ./RayanTest
+
+      - name: Commit generated files to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          git add main.c Makefile RayanTest
+
+          if ! git diff --cached --quiet; then
+            git commit -m "Build AMD64 Linux application"
+            git push
+          fi
+
+      - name: Upload executable artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: RayanTest-Linux-amd64
+          path: RayanTest
+          retention-days: 30
